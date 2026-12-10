@@ -20,10 +20,10 @@ export default defineConfig({
     },
   },
   build: {
-    // Monaco is ~2.7 MB minified and cannot be split below that, but it now sits in an
-    // on-demand chunk behind the preview dialog, leaving the entry around 270 kB. The
+    // Monaco is ~2.85 MB minified and cannot be split below that, but it now sits in an
+    // on-demand chunk behind the preview dialog, leaving the entry around 295 kB. The
     // limit clears that floor so the warning stops firing for a deliberate chunk.
-    chunkSizeWarningLimit: 2800,
+    chunkSizeWarningLimit: 3000,
     rollupOptions: {
       output: {
         manualChunks(id) {
