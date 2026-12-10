@@ -5,7 +5,7 @@ services:
       - "9000:9000"
     environment:
       - RUSTFS_ACCESS_KEY=test
-      - RUSTFS_SECRET_KEY=test
+      - RUSTFS_SECRET_KEY=testsecret
 
   elasticmq:
     image: softwaremill/elasticmq-native:latest
@@ -21,7 +21,7 @@ services:
       - AWS_SQS_ENDPOINT_URL=http://elasticmq:9324
       - AWS_DEFAULT_REGION=us-east-1
       - AWS_ACCESS_KEY_ID=test
-      - AWS_SECRET_ACCESS_KEY=test
+      - AWS_SECRET_ACCESS_KEY=testsecret
       # A second profile, so the header switcher and per-profile feature flags are
       # exercised locally and by the e2e suite. Real deployments point these at another
       # account instead — or drop them for a single-profile setup.
@@ -29,7 +29,7 @@ services:
       - PROFILE_s3only_S3_ENDPOINT_URL=http://rustfs:9000
       - PROFILE_s3only_REGION=us-east-1
       - PROFILE_s3only_ACCESS_KEY_ID=test
-      - PROFILE_s3only_SECRET_ACCESS_KEY=test
+      - PROFILE_s3only_SECRET_ACCESS_KEY=testsecret
       - PROFILE_s3only_ENABLE_SQS=false
     # Mount the host's AWS config to pick up named/SSO profiles. Do not do this on a host
     # reachable beyond localhost: the app has no authentication.

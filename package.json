@@ -10,7 +10,7 @@
   },
   "private": true,
   "scripts": {
-    "dev:local": "AWS_S3_ENDPOINT_URL=http://localhost:9000 AWS_SQS_ENDPOINT_URL=http://localhost:9324 AWS_DEFAULT_REGION=us-east-1 AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_SESSION_TOKEN= bun run dev",
+    "dev:local": "AWS_S3_ENDPOINT_URL=http://localhost:9000 AWS_SQS_ENDPOINT_URL=http://localhost:9324 AWS_DEFAULT_REGION=us-east-1 AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=testsecret AWS_SESSION_TOKEN= bun run dev",
     "dev": "bun run --parallel dev:api dev:app",
     "dev:app": "bun run --filter app dev",
     "dev:api": "bun run --filter api dev",
