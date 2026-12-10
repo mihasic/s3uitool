@@ -22,7 +22,7 @@ services:
     image: rustfs/rustfs:latest
     environment:
       - RUSTFS_ACCESS_KEY=test
-      - RUSTFS_SECRET_KEY=test
+      - RUSTFS_SECRET_KEY=testsecret
     ports:
       - "9000:9000"
 
@@ -40,7 +40,7 @@ services:
       - AWS_SQS_ENDPOINT_URL=http://elasticmq:9324
       - AWS_DEFAULT_REGION=us-east-1
       - AWS_ACCESS_KEY_ID=test
-      - AWS_SECRET_ACCESS_KEY=test
+      - AWS_SECRET_ACCESS_KEY=testsecret
     depends_on:
       - rustfs
       - elasticmq
@@ -138,7 +138,7 @@ AWS_S3_ENDPOINT_URL=http://localhost:9000
 AWS_SQS_ENDPOINT_URL=http://localhost:9324
 AWS_DEFAULT_REGION=us-east-1
 AWS_ACCESS_KEY_ID=test
-AWS_SECRET_ACCESS_KEY=test
+AWS_SECRET_ACCESS_KEY=testsecret
 ```
 
 ```bash

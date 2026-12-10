@@ -41,7 +41,7 @@ jobs:
           AWS_SQS_ENDPOINT_URL: http://localhost:9324
           AWS_DEFAULT_REGION: us-east-1
           AWS_ACCESS_KEY_ID: test
-          AWS_SECRET_ACCESS_KEY: test
+          AWS_SECRET_ACCESS_KEY: testsecret
         run: bun run test:api
 
       - name: Build
@@ -78,7 +78,7 @@ jobs:
           AWS_SQS_ENDPOINT_URL: http://localhost:9324
           AWS_DEFAULT_REGION: us-east-1
           AWS_ACCESS_KEY_ID: test
-          AWS_SECRET_ACCESS_KEY: test
+          AWS_SECRET_ACCESS_KEY: testsecret
         run: bun run seed
 
       - name: Run Playwright tests

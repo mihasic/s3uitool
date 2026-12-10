@@ -8,7 +8,7 @@ const SQS_ENDPOINT_URL = process.env.AWS_SQS_ENDPOINT_URL || process.env.AWS_END
 const REGION = process.env.AWS_DEFAULT_REGION || "us-east-1";
 const credentials = {
   accessKeyId: process.env.AWS_ACCESS_KEY_ID || "test",
-  secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || "test",
+  secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || "testsecret",
 };
 
 const s3 = new S3Client({ endpoint: S3_ENDPOINT_URL, region: REGION, credentials, forcePathStyle: true });
