@@ -15,9 +15,9 @@
     "@aws-sdk/client-sts": "3.1189.0",
     "@aws-sdk/credential-providers": "3.1189.0",
     "@aws-sdk/lib-storage": "3.1189.0",
-    "@smithy/core": "^3.42.1",
+    "@smithy/core": "^3.43.0",
     "fflate": "0.8.4",
-    "hono": "4.13.24",
+    "hono": "5.0.3",
     "zod": "4.6.7"
   },
   "devDependencies": {

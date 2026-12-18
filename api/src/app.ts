@@ -4,11 +4,10 @@ import type { Context, Next } from "hono";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { tryDecodeURIComponent } from "hono/utils/url";
-import type { AppEnv } from "./context";
+import { type AppEnv, defineHandler } from "./context";
 import { corsMiddleware } from "./cors";
 import { onError } from "./errors";
 import { callerIdentity } from "./identity";
-import { respondWith } from "./model";
 import { findProfile, getRegistry } from "./profiles";
 import { s3Routes } from "./s3";
 import { appConfigModel, identityModel } from "./schema/config";
@@ -45,13 +44,19 @@ app.route("/api/:profile/sqs", sqsRoutes);
 app.route("/api/s3", s3Routes);
 app.route("/api/sqs", sqsRoutes);
 
-app.get("/api/config", async () => {
-  const { profiles, defaultId } = await getRegistry(true);
-  return respondWith(appConfigModel, { defaultProfile: defaultId, profiles });
-});
+app.get(
+  "/api/config",
+  defineHandler({ response: appConfigModel })(async () => {
+    const { profiles, defaultId } = await getRegistry(true);
+    return { defaultProfile: defaultId, profiles };
+  }),
+);
 
 app.use("/api/:profile/identity", (c, next) => withProfile(c, next, c.req.param("profile")));
-app.get("/api/:profile/identity", async (c) => respondWith(identityModel, await callerIdentity(c.get("profile"))));
+app.get(
+  "/api/:profile/identity",
+  defineHandler({ response: identityModel })((c) => callerIdentity(c.get("profile"))),
+);
 
 app.get("/api/health", (c) => c.json({ status: "ok" }));
 

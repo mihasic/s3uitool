@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
+import { z } from "zod";
 import type { AppEnv } from "./context";
 
 /** AWS codes that mean the thing isn't there. */
@@ -19,9 +20,23 @@ function awsErrorCode(err: unknown): string | undefined {
   return undefined;
 }
 
+function formatValidationIssues(cause: unknown): string | undefined {
+  const groups = (cause as { issues?: unknown } | undefined)?.issues;
+  if (!Array.isArray(groups)) return undefined;
+  const issues = groups.flatMap((g) => (Array.isArray(g?.issues) ? g.issues : []));
+  return issues.length > 0 ? z.prettifyError({ issues }) : undefined;
+}
+
 /** Anything thrown becomes `{ error }`, which the frontend's `ApiError` reads. */
 export function onError(err: Error, c: Context<AppEnv>): Response {
-  if (err instanceof HTTPException) return c.json({ error: err.message || "Request failed" }, err.status);
+  if (err instanceof HTTPException) {
+    if (err.status >= 500) {
+      console.error(`HTTP ${err.status} on ${c.req.method} ${c.req.path}:`, err.cause ?? err);
+      return c.json({ error: err.message || "Internal server error" }, err.status);
+    }
+    const message = err.message || formatValidationIssues(err.cause) || "Request failed";
+    return c.json({ error: message }, err.status);
+  }
 
   const code = awsErrorCode(err);
   if (code !== undefined) {

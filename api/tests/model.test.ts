@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { Hono } from "hono";
 import { z } from "zod";
-import { respondWith } from "../src/model";
+import { defineHandler } from "../src/context";
 import { dateTime, nullable, stringMap } from "../src/schema/common";
 
 const example = z.object({
@@ -45,8 +46,13 @@ describe("response models", () => {
     expect(z.record(z.string(), stringMap).parse({ a: { b: "1" } })).toEqual({ a: { b: "1" } });
   });
 
-  test("respondWith sends the parsed value as JSON", async () => {
-    const res = respondWith(z.array(example), [{ Key: "a.txt", Size: 2 }]);
+  test("defineHandler validates and sends the response as JSON", async () => {
+    const testApp = new Hono();
+    testApp.get(
+      "/items",
+      defineHandler({ response: z.array(example) })(() => [{ Key: "a.txt", Size: 2 }]),
+    );
+    const res = await testApp.request("/items");
     expect(res.headers.get("content-type")).toStartWith("application/json");
     expect(await res.json()).toEqual([{ Key: "a.txt", LastModified: null, Size: 2, StorageClass: null }]);
   });
