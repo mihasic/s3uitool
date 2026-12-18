@@ -14,8 +14,7 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { getS3Client } from "./aws";
-import { type AppEnv, requireService } from "./context";
-import { respondWith } from "./model";
+import { type AppEnv, defineHandler, requireService } from "./context";
 import {
   bucketModel,
   copyPrefixRequestModel,
@@ -31,10 +30,11 @@ import {
   type s3ObjectModel,
   uploadFormModel,
 } from "./schema/s3";
-import { validate } from "./validate";
 import { safeZipPath, type ZipEntry, zipStream } from "./zip";
 
 const COPY_CONCURRENCY = 10;
+const bucketParam = z.object({ bucket: z.string() });
+const objectParam = z.object({ bucket: z.string(), key: z.string() });
 
 export const s3Routes = new Hono<AppEnv>();
 
@@ -96,73 +96,90 @@ async function forEachWithConcurrency<T>(items: T[], limit: number, fn: (item: T
   await Promise.all(workers);
 }
 
-s3Routes.get("/buckets", async (c) => {
-  const response = await c.get("s3").send(new ListBucketsCommand({}));
-  return respondWith(z.array(bucketModel), response.Buckets ?? []);
-});
+s3Routes.get(
+  "/buckets",
+  defineHandler({ response: z.array(bucketModel) })(async (c) => {
+    const response = await c.get("s3").send(new ListBucketsCommand({}));
+    return response.Buckets ?? [];
+  }),
+);
 
-s3Routes.get("/buckets/:bucket/objects", validate("query", objectListQueryModel), async (c) => {
-  return respondWith(objectListModel, await fetchObjects(c.get("s3"), c.req.param("bucket"), c.req.valid("query")));
-});
+s3Routes.get(
+  "/buckets/:bucket/objects",
+  defineHandler({ param: bucketParam, query: objectListQueryModel, response: objectListModel })(
+    (c, { param: { bucket }, query }) => fetchObjects(c.get("s3"), bucket, query),
+  ),
+);
 
-s3Routes.get("/buckets/:bucket/objects/:key{.+}", async (c) => {
-  const bucket = c.req.param("bucket");
-  const key = c.req.param("key");
-  const s3 = c.get("s3");
+s3Routes.get(
+  "/buckets/:bucket/objects/:key{.+}",
+  defineHandler({ param: objectParam, response: s3ObjectContentModel })(async (c, { param: { bucket, key } }) => {
+    const s3 = c.get("s3");
 
-  const obj = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+    const obj = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
 
-  let content: string | null = null;
-  try {
-    content = new TextDecoder("utf-8", { fatal: true }).decode(await obj.Body?.transformToByteArray());
-  } catch (e) {
-    if (!(e instanceof TypeError)) throw e;
-  }
+    let content: string | null = null;
+    try {
+      content = new TextDecoder("utf-8", { fatal: true }).decode(await obj.Body?.transformToByteArray());
+    } catch (e) {
+      if (!(e instanceof TypeError)) throw e;
+    }
 
-  return respondWith(s3ObjectContentModel, {
-    Key: key,
-    LastModified: obj.LastModified,
-    ETag: obj.ETag,
-    Size: obj.ContentLength,
-    StorageClass: obj.StorageClass,
-    ContentType: obj.ContentType,
-    Metadata: obj.Metadata,
-    Content: content,
-  });
-});
+    return {
+      Key: key,
+      LastModified: obj.LastModified,
+      ETag: obj.ETag,
+      Size: obj.ContentLength,
+      StorageClass: obj.StorageClass,
+      ContentType: obj.ContentType,
+      Metadata: obj.Metadata,
+      Content: content,
+    };
+  }),
+);
 
-s3Routes.get("/buckets/:bucket/download/:key{.+}", validate("query", downloadQueryModel), async (c) => {
-  const key = c.req.param("key");
-  const response = await c.get("s3").send(new GetObjectCommand({ Bucket: c.req.param("bucket"), Key: key }));
+s3Routes.get(
+  "/buckets/:bucket/download/:key{.+}",
+  defineHandler({ param: objectParam, query: downloadQueryModel })(
+    async (c, { param: { bucket, key }, query: { inline } }) => {
+      const response = await c.get("s3").send(new GetObjectCommand({ Bucket: bucket, Key: key }));
 
-  let contentType = response.ContentType || "application/octet-stream";
-  // If generic or missing, try to guess from filename
-  if (contentType === "application/octet-stream") contentType = Bun.file(key).type;
-  // Without a charset, `?inline=true` previews of UTF-8 text render as mojibake.
-  if (contentType.startsWith("text/") && !contentType.includes("charset=")) contentType += "; charset=utf-8";
+      let contentType = response.ContentType || "application/octet-stream";
+      // If generic or missing, try to guess from filename
+      if (contentType === "application/octet-stream") contentType = Bun.file(key).type;
+      // Without a charset, `?inline=true` previews of UTF-8 text render as mojibake.
+      if (contentType.startsWith("text/") && !contentType.includes("charset=")) contentType += "; charset=utf-8";
 
-  const inline = c.req.valid("query").inline;
-  const disposition = inline ? "inline" : "attachment";
-  return new Response(response.Body?.transformToWebStream(), {
-    headers: {
-      "Content-Type": contentType,
-      "Content-Disposition": contentDisposition(disposition, key.split("/").pop() ?? key),
-      "X-Content-Type-Options": "nosniff",
-      // Sandbox inline downloads (HTML/SVG) so user content cannot run scripts on this origin;
-      // skip PDFs because Chromium's built-in viewer refuses sandboxed responses.
-      ...(inline && !contentType.toLowerCase().startsWith("application/pdf")
-        ? { "Content-Security-Policy": "sandbox" }
-        : {}),
-      ...(response.ContentLength !== undefined ? { "Content-Length": String(response.ContentLength) } : {}),
+      const disposition = inline ? "inline" : "attachment";
+      return new Response(response.Body?.transformToWebStream(), {
+        headers: {
+          "Content-Type": contentType,
+          "Content-Disposition": contentDisposition(disposition, key.split("/").pop() ?? key),
+          "X-Content-Type-Options": "nosniff",
+          // Sandbox inline downloads (HTML/SVG) so user content cannot run scripts on this origin;
+          // skip PDFs because Chromium's built-in viewer refuses sandboxed responses.
+          ...(inline && !contentType.toLowerCase().startsWith("application/pdf")
+            ? { "Content-Security-Policy": "sandbox" }
+            : {}),
+          ...(response.ContentLength !== undefined ? { "Content-Length": String(response.ContentLength) } : {}),
+        },
+      });
     },
-  });
-});
+  ),
+);
 
-s3Routes.put("/buckets/:bucket/objects/:key{.+}", validate("form", uploadFormModel), async (c) => {
+s3Routes.put("/buckets/:bucket/objects/:key{.+}", async (c) => {
+  // Parse `c.req.raw.formData()` directly instead of `defineHandler({ form })`: Hono v5's
+  // `bodyCache` retains the raw `arrayBuffer` alongside `formData`, doubling upload memory.
+  const formData = await c.req.raw.formData().catch((e: unknown) => {
+    throw new HTTPException(400, { message: `Malformed FormData request. ${e}` });
+  });
+  const parsed = uploadFormModel.safeParse({ file: formData.get("file") });
+  if (!parsed.success) throw new HTTPException(400, { message: z.prettifyError(parsed.error) });
+
   const bucket = c.req.param("bucket");
   const key = c.req.param("key");
-  const { file } = c.req.valid("form");
-
+  const { file } = parsed.data;
   const contentType = file.type || Bun.file(key).type;
   await new Upload({
     client: c.get("s3"),
@@ -177,117 +194,127 @@ s3Routes.delete("/buckets/:bucket/objects/:key{.+}", async (c) => {
   return c.json({ message: "Object deleted successfully" });
 });
 
-s3Routes.post("/buckets/:bucket/delete-prefix", validate("json", deletePrefixRequestModel), async (c) => {
-  const bucket = c.req.param("bucket");
-  const { prefix } = c.req.valid("json");
-  const s3 = c.get("s3");
+s3Routes.post(
+  "/buckets/:bucket/delete-prefix",
+  defineHandler({ param: bucketParam, json: deletePrefixRequestModel })(
+    async (c, { param: { bucket }, json: { prefix } }) => {
+      const s3 = c.get("s3");
 
-  let count = 0;
-  for await (const keys of allObjectPages(s3, bucket, prefix)) {
-    if (keys.length === 0) continue;
-    await s3.send(new DeleteObjectsCommand({ Bucket: bucket, Delete: { Objects: keys.map((Key) => ({ Key })) } }));
-    count += keys.length;
-  }
+      let count = 0;
+      for await (const keys of allObjectPages(s3, bucket, prefix)) {
+        if (keys.length === 0) continue;
+        await s3.send(new DeleteObjectsCommand({ Bucket: bucket, Delete: { Objects: keys.map((Key) => ({ Key })) } }));
+        count += keys.length;
+      }
 
-  return c.json({ message: `Deleted ${count} objects` });
-});
+      return { message: `Deleted ${count} objects` };
+    },
+  ),
+);
 
 /** `CopySource` is a raw path that must be percent-encoded per segment. */
 function copySource(bucket: string, key: string): string {
   return `${encodeURIComponent(bucket)}/${key.split("/").map(encodeURIComponent).join("/")}`;
 }
 
-s3Routes.post("/copy", validate("json", copyRequestModel), async (c) => {
-  const req = c.req.valid("json");
-  if (req.source_bucket === req.destination_bucket && req.source_key === req.destination_key) {
-    throw new HTTPException(400, { message: "Source and destination must be different" });
-  }
-  const s3 = c.get("s3");
+s3Routes.post(
+  "/copy",
+  defineHandler({ json: copyRequestModel })(async (c, { json: req }) => {
+    if (req.source_bucket === req.destination_bucket && req.source_key === req.destination_key) {
+      throw new HTTPException(400, { message: "Source and destination must be different" });
+    }
+    const s3 = c.get("s3");
 
-  await s3.send(
-    new CopyObjectCommand({
-      Bucket: req.destination_bucket,
-      Key: req.destination_key,
-      CopySource: copySource(req.source_bucket, req.source_key),
-    }),
-  );
-
-  if (req.move) {
-    await s3.send(new DeleteObjectCommand({ Bucket: req.source_bucket, Key: req.source_key }));
-    return c.json({ message: "Object moved successfully" });
-  }
-
-  return c.json({ message: "Object copied successfully" });
-});
-
-s3Routes.post("/copy-prefix", validate("json", copyPrefixRequestModel), async (c) => {
-  const req = c.req.valid("json");
-  if (
-    req.source_bucket === req.destination_bucket &&
-    (req.destination_prefix === req.source_prefix || req.destination_prefix.startsWith(req.source_prefix))
-  ) {
-    throw new HTTPException(400, { message: "Destination prefix cannot be the same as or inside the source prefix" });
-  }
-  const s3 = c.get("s3");
-
-  let count = 0;
-  for await (const page of allObjectPages(s3, req.source_bucket, req.source_prefix)) {
-    const keys = page.filter((key) => key.startsWith(req.source_prefix));
-    await forEachWithConcurrency(keys, COPY_CONCURRENCY, (srcKey) =>
-      s3.send(
-        new CopyObjectCommand({
-          Bucket: req.destination_bucket,
-          Key: req.destination_prefix + srcKey.slice(req.source_prefix.length),
-          CopySource: copySource(req.source_bucket, srcKey),
-        }),
-      ),
+    await s3.send(
+      new CopyObjectCommand({
+        Bucket: req.destination_bucket,
+        Key: req.destination_key,
+        CopySource: copySource(req.source_bucket, req.source_key),
+      }),
     );
-    if (req.move && keys.length > 0) {
-      await s3.send(
-        new DeleteObjectsCommand({ Bucket: req.source_bucket, Delete: { Objects: keys.map((Key) => ({ Key })) } }),
+
+    if (req.move) {
+      await s3.send(new DeleteObjectCommand({ Bucket: req.source_bucket, Key: req.source_key }));
+      return { message: "Object moved successfully" };
+    }
+
+    return { message: "Object copied successfully" };
+  }),
+);
+
+s3Routes.post(
+  "/copy-prefix",
+  defineHandler({ json: copyPrefixRequestModel })(async (c, { json: req }) => {
+    if (
+      req.source_bucket === req.destination_bucket &&
+      (req.destination_prefix === req.source_prefix || req.destination_prefix.startsWith(req.source_prefix))
+    ) {
+      throw new HTTPException(400, { message: "Destination prefix cannot be the same as or inside the source prefix" });
+    }
+    const s3 = c.get("s3");
+
+    let count = 0;
+    for await (const page of allObjectPages(s3, req.source_bucket, req.source_prefix)) {
+      const keys = page.filter((key) => key.startsWith(req.source_prefix));
+      await forEachWithConcurrency(keys, COPY_CONCURRENCY, (srcKey) =>
+        s3.send(
+          new CopyObjectCommand({
+            Bucket: req.destination_bucket,
+            Key: req.destination_prefix + srcKey.slice(req.source_prefix.length),
+            CopySource: copySource(req.source_bucket, srcKey),
+          }),
+        ),
       );
-    }
-    count += keys.length;
-  }
-
-  return c.json({ message: `Successfully ${req.move ? "moved" : "copied"} ${count} objects` });
-});
-
-s3Routes.get("/buckets/:bucket/download-prefix", validate("query", downloadPrefixQueryModel), async (c) => {
-  const bucket = c.req.param("bucket");
-  const { prefix } = c.req.valid("query");
-  const s3 = c.get("s3");
-
-  async function* entries(): AsyncGenerator<ZipEntry> {
-    for await (const key of allObjectKeys(s3, bucket, prefix)) {
-      if (key.endsWith("/")) continue;
-
-      // Guard the lookup only: once bytes flow, a failure must surface.
-      let body: ReadableStream<Uint8Array> | undefined;
-      try {
-        const obj = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
-        body = obj.Body?.transformToWebStream();
-      } catch (e) {
-        console.warn(`Error zipping ${key}: ${e}`);
-        continue;
+      if (req.move && keys.length > 0) {
+        await s3.send(
+          new DeleteObjectsCommand({ Bucket: req.source_bucket, Delete: { Objects: keys.map((Key) => ({ Key })) } }),
+        );
       }
-      if (!body) continue;
-
-      const raw = key.startsWith(prefix) ? key.slice(prefix.length) : key;
-      const arcname = safeZipPath(raw) || safeZipPath(key.split("/").pop() ?? "") || "file";
-
-      yield { name: arcname, data: body };
+      count += keys.length;
     }
-  }
 
-  let filename = `${prefix.replace(/\/+$/, "").split("/").pop() ?? ""}.zip`;
-  if (filename === ".zip") filename = "download.zip";
+    return { message: `Successfully ${req.move ? "moved" : "copied"} ${count} objects` };
+  }),
+);
 
-  return new Response(zipStream(entries()), {
-    headers: {
-      "Content-Type": "application/zip",
-      "Content-Disposition": contentDisposition("attachment", filename),
-      "X-Content-Type-Options": "nosniff",
+s3Routes.get(
+  "/buckets/:bucket/download-prefix",
+  defineHandler({ param: bucketParam, query: downloadPrefixQueryModel })(
+    (c, { param: { bucket }, query: { prefix } }) => {
+      const s3 = c.get("s3");
+
+      async function* entries(): AsyncGenerator<ZipEntry> {
+        for await (const key of allObjectKeys(s3, bucket, prefix)) {
+          if (key.endsWith("/")) continue;
+
+          // Guard the lookup only: once bytes flow, a failure must surface.
+          let body: ReadableStream<Uint8Array> | undefined;
+          try {
+            const obj = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+            body = obj.Body?.transformToWebStream();
+          } catch (e) {
+            console.warn(`Error zipping ${key}: ${e}`);
+            continue;
+          }
+          if (!body) continue;
+
+          const raw = key.startsWith(prefix) ? key.slice(prefix.length) : key;
+          const arcname = safeZipPath(raw) || safeZipPath(key.split("/").pop() ?? "") || "file";
+
+          yield { name: arcname, data: body };
+        }
+      }
+
+      let filename = `${prefix.replace(/\/+$/, "").split("/").pop() ?? ""}.zip`;
+      if (filename === ".zip") filename = "download.zip";
+
+      return new Response(zipStream(entries()), {
+        headers: {
+          "Content-Type": "application/zip",
+          "Content-Disposition": contentDisposition("attachment", filename),
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
     },
-  });
-});
+  ),
+);

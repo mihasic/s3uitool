@@ -11,10 +11,8 @@ import {
 import { Hono } from "hono";
 import { z } from "zod";
 import { getSqsClient } from "./aws";
-import { type AppEnv, requireService } from "./context";
-import { respondWith } from "./model";
+import { type AppEnv, defineHandler, requireService } from "./context";
 import { messageModel, queueModel, sendMessageRequestModel } from "./schema/sqs";
-import { validate } from "./validate";
 
 const COUNT_ATTRIBUTES = [
   "ApproximateNumberOfMessages",
@@ -51,47 +49,58 @@ async function queueUrl(sqs: SQSClient, name: string): Promise<string> {
   return response.QueueUrl ?? "";
 }
 
-sqsRoutes.get("/queues", async (c) => {
-  const sqs = c.get("sqs");
-  const response = await sqs.send(new ListQueuesCommand({}));
-  const queues = await Promise.all(
-    (response.QueueUrls ?? []).map(async (url) => ({
-      Url: url,
-      Name: url.split("/").pop() ?? url,
-      ...(await queueCounts(sqs, url)),
-    })),
-  );
-  return respondWith(z.array(queueModel), queues);
-});
+sqsRoutes.get(
+  "/queues",
+  defineHandler({ response: z.array(queueModel) })(async (c) => {
+    const sqs = c.get("sqs");
+    const response = await sqs.send(new ListQueuesCommand({}));
+    return Promise.all(
+      (response.QueueUrls ?? []).map(async (url) => ({
+        Url: url,
+        Name: url.split("/").pop() ?? url,
+        ...(await queueCounts(sqs, url)),
+      })),
+    );
+  }),
+);
 
-sqsRoutes.get("/queues/:queueName/messages", async (c) => {
-  const sqs = c.get("sqs");
-  const response = await sqs.send(
-    new ReceiveMessageCommand({
-      QueueUrl: await queueUrl(sqs, c.req.param("queueName")),
-      MaxNumberOfMessages: 10,
-      WaitTimeSeconds: 0, // Short polling
-      VisibilityTimeout: 0, // Make messages visible again immediately (peek mode)
-      MessageSystemAttributeNames: ["All"],
-      MessageAttributeNames: ["All"],
-    }),
-  );
+const queueParam = z.object({ queueName: z.string() });
 
-  return respondWith(z.array(messageModel), response.Messages ?? []);
-});
+sqsRoutes.get(
+  "/queues/:queueName/messages",
+  defineHandler({ param: queueParam, response: z.array(messageModel) })(async (c, { param: { queueName } }) => {
+    const sqs = c.get("sqs");
+    const response = await sqs.send(
+      new ReceiveMessageCommand({
+        QueueUrl: await queueUrl(sqs, queueName),
+        MaxNumberOfMessages: 10,
+        WaitTimeSeconds: 0, // Short polling
+        VisibilityTimeout: 0, // Make messages visible again immediately (peek mode)
+        MessageSystemAttributeNames: ["All"],
+        MessageAttributeNames: ["All"],
+      }),
+    );
 
-sqsRoutes.post("/queues/:queueName/messages", validate("json", sendMessageRequestModel), async (c) => {
-  const sqs = c.get("sqs");
-  const body = c.req.valid("json");
-  await sqs.send(
-    new SendMessageCommand({
-      QueueUrl: await queueUrl(sqs, c.req.param("queueName")),
-      MessageBody: body.Body,
-      DelaySeconds: body.DelaySeconds ?? 0,
-    }),
-  );
-  return c.json({ message: "Message sent successfully" });
-});
+    return response.Messages ?? [];
+  }),
+);
+
+sqsRoutes.post(
+  "/queues/:queueName/messages",
+  defineHandler({ param: queueParam, json: sendMessageRequestModel })(
+    async (c, { param: { queueName }, json: body }) => {
+      const sqs = c.get("sqs");
+      await sqs.send(
+        new SendMessageCommand({
+          QueueUrl: await queueUrl(sqs, queueName),
+          MessageBody: body.Body,
+          DelaySeconds: body.DelaySeconds ?? 0,
+        }),
+      );
+      return { message: "Message sent successfully" };
+    },
+  ),
+);
 
 sqsRoutes.delete("/queues/:queueName/messages/:receiptHandle{.+}", async (c) => {
   const sqs = c.get("sqs");

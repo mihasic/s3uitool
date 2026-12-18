@@ -13,8 +13,7 @@ export interface CopyMoveTarget {
 }
 
 export type PreviewFile =
-  | { kind: "image" | "pdf" | "docx"; key: string; url: string }
-  | { kind: "text"; key: string; content: string };
+  { kind: "image" | "pdf" | "docx"; key: string; url: string } | { kind: "text"; key: string; content: string };
 
 export interface CopyMove extends CopyMoveTarget {
   destination: string;

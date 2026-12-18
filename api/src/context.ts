@@ -1,6 +1,6 @@
 import type { S3Client } from "@aws-sdk/client-s3";
 import type { SQSClient } from "@aws-sdk/client-sqs";
-import type { MiddlewareHandler } from "hono";
+import { createFactory } from "hono/factory";
 import { HTTPException } from "hono/http-exception";
 import type { Profile } from "./profiles";
 
@@ -12,13 +12,13 @@ export type AppEnv = {
   };
 };
 
+const factory = createFactory<AppEnv>();
+export const defineHandler = factory.defineHandler;
+
 type Service = "s3" | "sqs";
 
-export function requireService<K extends Service>(
-  service: K,
-  client: (profile: Profile) => AppEnv["Variables"][K],
-): MiddlewareHandler<AppEnv> {
-  return async (c, next) => {
+export function requireService<K extends Service>(service: K, client: (profile: Profile) => AppEnv["Variables"][K]) {
+  return factory.defineMiddleware(async (c, next) => {
     const profile = c.get("profile");
     if (!profile[service]) {
       throw new HTTPException(404, {
@@ -27,5 +27,5 @@ export function requireService<K extends Service>(
     }
     c.set(service, client(profile));
     await next();
-  };
+  });
 }
