@@ -172,7 +172,7 @@ s3Routes.put("/buckets/:bucket/objects/:key{.+}", async (c) => {
   // Parse `c.req.raw.formData()` directly instead of `defineHandler({ form })`: Hono v5's
   // `bodyCache` retains the raw `arrayBuffer` alongside `formData`, doubling upload memory.
   const formData = await c.req.raw.formData().catch((e: unknown) => {
-    throw new HTTPException(400, { message: `Malformed FormData request. ${e}` });
+    throw new HTTPException(400, { message: `Malformed FormData request. ${String(e)}` });
   });
   const parsed = uploadFormModel.safeParse({ file: formData.get("file") });
   if (!parsed.success) throw new HTTPException(400, { message: z.prettifyError(parsed.error) });
@@ -293,7 +293,7 @@ s3Routes.get(
             const obj = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
             body = obj.Body?.transformToWebStream();
           } catch (e) {
-            console.warn(`Error zipping ${key}: ${e}`);
+            console.warn(`Error zipping ${key}: ${String(e)}`);
             continue;
           }
           if (!body) continue;

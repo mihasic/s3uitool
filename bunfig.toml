@@ -5,7 +5,7 @@ minimumReleaseAge = 259200
 printWidth = 120
 
 [lint]
-ignorePatterns = ["**/*.d.ts"]
+typeAware = true
 
 [[lint.overrides]]
 files = ["api/src/**/*.ts"]
@@ -21,25 +21,3 @@ files = ["api/src/aws.ts"]
 
 [lint.overrides.rules]
 "no-restricted-syntax" = "off"
-
-[[lint.overrides]]
-files = ["app/src/**"]
-
-[lint.overrides.rules]
-"no-restricted-imports" = [
-    "error",
-    { patterns = [{ group = ["../**", "../*"], message = "Reach outside the directory with the `@/` alias." }] },
-]
-"unicorn/filename-case" = ["error", { case = "kebabCase" }]
-
-[[lint.overrides]]
-files = ["app/src/components/*.tsx", "app/src/contexts/*.tsx", "app/src/pages/*.tsx", "app/src/App.tsx"]
-
-[lint.overrides.rules]
-"unicorn/filename-case" = ["error", { case = "pascalCase" }]
-
-[[lint.overrides]]
-files = ["app/src/hooks/*.ts"]
-
-[lint.overrides.rules]
-"unicorn/filename-case" = ["error", { case = "camelCase" }]

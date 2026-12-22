@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/only-throw-error -- TanStack Router uses throw redirect() */
 import type { AppConfig } from "@api/schema/config";
 import type { QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext, createRoute, createRouter, redirect } from "@tanstack/react-router";

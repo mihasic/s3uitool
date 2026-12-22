@@ -81,7 +81,7 @@ export function FileViewer({ content, language = "plaintext", onSave, onChange, 
     if (!editorRef.current) return;
 
     if (language === "json" && isEditable) {
-      editorRef.current.getAction("editor.action.formatDocument")?.run();
+      void editorRef.current.getAction("editor.action.formatDocument")?.run();
       return;
     }
 

@@ -159,7 +159,7 @@ async function sharedConfig(): Promise<{ names: string[]; regionOf: (name: strin
       .sort();
     return { names, regionOf: (name) => configFile[name]?.region ?? credentialsFile[name]?.region };
   } catch (e) {
-    console.warn(`Could not read the shared AWS config: ${e}`);
+    console.warn(`Could not read the shared AWS config: ${String(e)}`);
     return { names: [], regionOf: () => undefined };
   }
 }

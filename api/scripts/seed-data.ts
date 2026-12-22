@@ -74,7 +74,7 @@ async function seedS3(): Promise<void> {
       );
       console.log(`Created bucket: ${bucket}`);
     } catch (e) {
-      console.log(`Bucket ${bucket} might already exist or error: ${e}`);
+      console.log(`Bucket ${bucket} might already exist or error: ${String(e)}`);
     }
   }
 
@@ -111,7 +111,7 @@ async function seedSqs(): Promise<void> {
         console.log(`Sent 3 persisted messages to ${queueName}`);
       }
     } catch (e) {
-      console.log(`Error creating/seeding queue ${queueName}: ${e}`);
+      console.log(`Error creating/seeding queue ${queueName}: ${String(e)}`);
     }
   }
 }
@@ -123,6 +123,6 @@ try {
   await seedSqs();
   console.log("\nSeeding complete!");
 } catch (e) {
-  console.log(`\nError during seeding: ${e}`);
+  console.log(`\nError during seeding: ${String(e)}`);
   process.exitCode = 1;
 }

@@ -193,17 +193,17 @@ export function ObjectBrowser() {
     const isFolder = activeItem.type === "folder";
     if (e.key === "Enter") {
       if (isFolder) {
-        navigate({ to: "/$profile/s3/$bucket", params: { profile, bucket }, search: { prefix: activeItem.key } });
+        void navigate({ to: "/$profile/s3/$bucket", params: { profile, bucket }, search: { prefix: activeItem.key } });
       } else {
-        handleView(activeItem.key);
+        void handleView(activeItem.key);
       }
     } else if (e.key === "ArrowRight") {
       if (isFolder && !activeItem.isExpanded) toggleFolder(activeItem.key);
     } else if (e.key === "ArrowLeft") {
       if (isFolder && activeItem.isExpanded) toggleFolder(activeItem.key);
     } else if (e.key === "Delete") {
-      if (isFolder) handleDeleteFolder(activeItem.key);
-      else handleDelete(activeItem.key);
+      if (isFolder) void handleDeleteFolder(activeItem.key);
+      else void handleDelete(activeItem.key);
     }
   });
 
