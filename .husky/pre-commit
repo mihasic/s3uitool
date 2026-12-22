@@ -2,7 +2,8 @@
 
 set -e
 
-bunx lint-staged
+bun fmt --no-script --staged
+bun lint --no-script --staged
 
 echo "Type checking..."
 bun run typecheck
