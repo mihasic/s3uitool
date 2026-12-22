@@ -3,7 +3,6 @@ minimumReleaseAge = 259200
 
 [fmt]
 printWidth = 120
-ignorePatterns = ["app/src/index.css", "README.md"]
 
 [lint]
 ignorePatterns = ["**/*.d.ts"]

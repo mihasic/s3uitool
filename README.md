@@ -51,11 +51,13 @@ services:
 If you want to run the container using your local AWS CLI credentials (including SSO), copy the content of the `scripts/` directory (including `docker-compose.yml`) to your local machine and run:
 
 **Linux / macOS:**
+
 ```bash
 ./start.sh
 ```
 
 **Windows:**
+
 ```powershell
 .\start.ps1
 ```
@@ -89,6 +91,7 @@ Profiles come from three sources:
    `SQS_ENDPOINT_URL`, `ACCESS_KEY_ID`, `SECRET_ACCESS_KEY`, `SESSION_TOKEN`,
    `AWS_PROFILE`, `ENABLE_S3`, `ENABLE_SQS`. Service-specific endpoints fall back to the
    group's `ENDPOINT_URL`, and `ENABLE_S3`/`ENABLE_SQS` inherit the global flags.
+
 3. **Profiles found in `~/.aws/config` and `~/.aws/credentials`**, including SSO,
    `credential_process` and assume-role profiles. This needs the files to be readable by the
    server, so it does nothing in the stock container unless you mount them:
@@ -109,23 +112,23 @@ and the unprefixed `/api/s3/...` endpoints keep working.
 
 ### Configuration
 
-| Environment Variable | Default | Description |
-|----------------------|---------|-------------|
-| `AWS_S3_ENDPOINT_URL` | AWS | S3 endpoint (e.g. RustFS). |
-| `AWS_SQS_ENDPOINT_URL` | AWS | SQS endpoint (e.g. ElasticMQ). |
-| `AWS_ENDPOINT_URL` | AWS | Shared fallback for whichever service-specific endpoint is unset. |
-| `AWS_DEFAULT_REGION` | SDK default | AWS region. |
-| `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` / `AWS_SESSION_TOKEN` | SDK default chain | Static credentials. |
-| `ENABLE_S3` | `true` | Enable S3 features. Overridable per profile. |
-| `ENABLE_SQS` | `true` | Enable SQS features. Overridable per profile. |
-| `DEFAULT_PROFILE_ID` | `default` | URL id of the profile built from the global `AWS_*` variables. |
-| `DEFAULT_PROFILE_LABEL` | `Default` | Display name of that profile in the switcher. |
-| `PROFILE_<id>_*` | `None` | Declares an extra profile. See [Multiple AWS Profiles](#multiple-aws-profiles). |
-| `ENABLE_PROFILE_DISCOVERY` | `true` | Read `~/.aws` for additional profiles. Set to `0` to expose only the ones you configured. |
-| `AWS_CONFIG_PROFILES` | `None` | Comma-separated allowlist limiting which `~/.aws` profiles are exposed. |
-| `MAX_UPLOAD_MB` | `512` | Maximum multipart upload size. Bun buffers the body in memory, so this also bounds per-upload memory. |
-| `PORT` | `8000` | Port the server listens on. |
-| `STATIC_DIR` | `/app/static` | Directory holding the built frontend. |
+| Environment Variable                                                | Default           | Description                                                                                           |
+| ------------------------------------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------- |
+| `AWS_S3_ENDPOINT_URL`                                               | AWS               | S3 endpoint (e.g. RustFS).                                                                            |
+| `AWS_SQS_ENDPOINT_URL`                                              | AWS               | SQS endpoint (e.g. ElasticMQ).                                                                        |
+| `AWS_ENDPOINT_URL`                                                  | AWS               | Shared fallback for whichever service-specific endpoint is unset.                                     |
+| `AWS_DEFAULT_REGION`                                                | SDK default       | AWS region.                                                                                           |
+| `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` / `AWS_SESSION_TOKEN` | SDK default chain | Static credentials.                                                                                   |
+| `ENABLE_S3`                                                         | `true`            | Enable S3 features. Overridable per profile.                                                          |
+| `ENABLE_SQS`                                                        | `true`            | Enable SQS features. Overridable per profile.                                                         |
+| `DEFAULT_PROFILE_ID`                                                | `default`         | URL id of the profile built from the global `AWS_*` variables.                                        |
+| `DEFAULT_PROFILE_LABEL`                                             | `Default`         | Display name of that profile in the switcher.                                                         |
+| `PROFILE_<id>_*`                                                    | `None`            | Declares an extra profile. See [Multiple AWS Profiles](#multiple-aws-profiles).                       |
+| `ENABLE_PROFILE_DISCOVERY`                                          | `true`            | Read `~/.aws` for additional profiles. Set to `0` to expose only the ones you configured.             |
+| `AWS_CONFIG_PROFILES`                                               | `None`            | Comma-separated allowlist limiting which `~/.aws` profiles are exposed.                               |
+| `MAX_UPLOAD_MB`                                                     | `512`             | Maximum multipart upload size. Bun buffers the body in memory, so this also bounds per-upload memory. |
+| `PORT`                                                              | `8000`            | Port the server listens on.                                                                           |
+| `STATIC_DIR`                                                        | `/app/static`     | Directory holding the built frontend.                                                                 |
 
 ## Development
 
@@ -171,4 +174,3 @@ and creates a GitHub release.
 ## License
 
 MIT
-
