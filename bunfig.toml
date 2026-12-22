@@ -1,2 +1,23 @@
 [install]
 minimumReleaseAge = 259200
+
+[fmt]
+printWidth = 120
+
+[lint]
+typeAware = true
+
+[[lint.overrides]]
+files = ["api/src/**/*.ts"]
+
+[lint.overrides.rules]
+"no-restricted-syntax" = [
+    "error",
+    { selector = "NewExpression[callee.name=/^(S3Client|SQSClient|STSClient)$/]", message = "Construct AWS clients only in api/src/aws.ts, via getS3Client()/getSqsClient()/getStsClient(): they resolve per-profile credentials and endpoints and force path-style S3." },
+]
+
+[[lint.overrides]]
+files = ["api/src/aws.ts"]
+
+[lint.overrides.rules]
+"no-restricted-syntax" = "off"

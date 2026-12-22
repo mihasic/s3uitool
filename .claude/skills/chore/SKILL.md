@@ -34,6 +34,7 @@ bun outdated --filter '*'
   rm bun.lock && bun install
   grep -oE '"@smithy/core@[0-9][^"]*"' bun.lock | sort -u   # exactly one
   ```
+
 - `oxc-transform-react` bump: confirm the React Compiler still fires after `bun run build`:
   `grep -l memo_cache_sentinel app/dist/assets/*.js` must list files.
 

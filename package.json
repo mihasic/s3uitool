@@ -1,9 +1,7 @@
 {
   "name": "s3uitool",
   "devDependencies": {
-    "@biomejs/biome": "^2.6.11",
-    "husky": "^9.1.7",
-    "lint-staged": "^17.7.0"
+    "husky": "^9.1.7"
   },
   "overrides": {
     "dompurify": "^3.4.16"
@@ -15,9 +13,9 @@
     "dev:app": "bun run --filter app dev",
     "dev:api": "bun run --filter api dev",
     "build": "bun run --filter app build",
-    "lint": "biome lint .",
-    "fix": "biome check --write .",
-    "check": "biome ci .",
+    "lint": "bun lint --no-script",
+    "fix": "bun fmt --no-script && bun lint --no-script --fix",
+    "check": "bun fmt --no-script --check && bun lint --no-script",
     "typecheck": "bun check --no-script",
     "test:app": "bun run --filter app test",
     "test:api": "bun run --filter api test",

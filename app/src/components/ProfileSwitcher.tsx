@@ -49,8 +49,8 @@ export function ProfileSwitcher() {
     if (id === active) return;
     // Buckets and queues do not carry across accounts, so land on the service root.
     const target = config.profiles.find((p) => p.id === id);
-    if (target?.s3 || !target?.sqs) navigate({ to: "/$profile/s3", params: { profile: id } });
-    else navigate({ to: "/$profile/sqs", params: { profile: id } });
+    if (target?.s3 || !target?.sqs) void navigate({ to: "/$profile/s3", params: { profile: id } });
+    else void navigate({ to: "/$profile/sqs", params: { profile: id } });
   };
 
   return (

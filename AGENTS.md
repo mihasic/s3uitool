@@ -2,7 +2,7 @@
 
 S3/SQS browser served as a single container: `api/` (Hono on Bun) serves the built
 `app/` (React + Vite) as static files. `e2e/` is Playwright. One Bun workspace, one
-`biome.json`, a root `tsconfig.json` referencing `api/` and `app/`.
+`bunfig.toml`, a root `tsconfig.json` referencing `api/` and `app/`.
 
 ## Commands
 
@@ -12,8 +12,8 @@ S3/SQS browser served as a single container: `api/` (Hono on Bun) serves the bui
 bun run dev:local   # dev stack pointed at the local emulators
 bun run seed        # seed test data (needs the emulators up)
 bun run test:api:local  # needs: docker compose up -d rustfs elasticmq
-bun run check       # Biome, whole repo
-bun run typecheck   # bun check, both workspaces (Bun ≥ 1.4.4)
+bun run check       # bun fmt --check + bun lint, whole repo
+bun run typecheck   # bun check, both workspaces (Bun ≥ 1.5)
 ```
 
 Dependency bumps and the rest of the routine upkeep: the `/chore` skill.
@@ -46,7 +46,7 @@ vars always yield the default profile (`DEFAULT_PROFILE_ID`, default `default`);
 env keys and would sign a real account with the emulator's credentials.
 
 Clients are cached per profile in `api/src/aws.ts` and keyed on `Profile.fingerprint`;
-nothing else may construct them (`.biome/plugins/aws-clients.grit`). Routes are mounted
+nothing else may construct them (`no-restricted-syntax` in `bunfig.toml`). Routes are mounted
 both at `/api/:profile/{s3,sqs}` and at the legacy `/api/{s3,sqs}`, and handlers read
 `c.get("s3")` / `c.get("sqs")` from the Hono context (`api/src/context.ts`). Frontend
 routes are `/$profile/s3/$bucket`; pre-profile URLs redirect. Profile ids are slugified and

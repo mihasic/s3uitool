@@ -159,7 +159,7 @@ async function sharedConfig(): Promise<{ names: string[]; regionOf: (name: strin
       .sort();
     return { names, regionOf: (name) => configFile[name]?.region ?? credentialsFile[name]?.region };
   } catch (e) {
-    console.warn(`Could not read the shared AWS config: ${e}`);
+    console.warn(`Could not read the shared AWS config: ${String(e)}`);
     return { names: [], regionOf: () => undefined };
   }
 }
@@ -195,8 +195,8 @@ async function discover(): Promise<Registry> {
     // keeps a dead "Local AWS session" entry out of the plain docker-compose setup.
     const hasContainerIdentity = Boolean(
       process.env.AWS_CONTAINER_CREDENTIALS_RELATIVE_URI ||
-        process.env.AWS_CONTAINER_CREDENTIALS_FULL_URI ||
-        process.env.AWS_WEB_IDENTITY_TOKEN_FILE,
+      process.env.AWS_CONTAINER_CREDENTIALS_FULL_URI ||
+      process.env.AWS_WEB_IDENTITY_TOKEN_FILE,
     );
     if (names.length === 0 && hasContainerIdentity && isPinned(fallback) && !process.env.AWS_PROFILE) {
       const region = process.env.AWS_REGION;

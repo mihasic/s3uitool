@@ -36,7 +36,7 @@ export function DocxViewer({ url }: DocxViewerProps) {
       }
     };
 
-    loadDocx();
+    void loadDocx();
 
     return () => {
       controller.abort();
